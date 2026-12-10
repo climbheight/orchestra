@@ -103,53 +103,73 @@ function scanInbox(role) {
   return out;
 }
 
-let procCache = { at: 0, bySession: {} };
+let procCache = { at: 0, bySession: {}, rows: [], needles: [] };
+
+// 所有 agents.<role>.match 去重后交给 PowerShell 侧判定，避免把整条命令行传回来
+// （Windows PowerShell 输出长字符串会按控制台宽度折行，截断后无法在 JS 侧做 includes）
+function collectNeedles() {
+  const set = new Set();
+  for (const a of Object.values(cfg.agents)) {
+    if (a && a.match) set.add(String(a.match));
+  }
+  return [...set];
+}
 
 function scanProcesses(pick) {
+  const needles = collectNeedles();
   if (process.platform === 'win32') {
     const ps = process.env.SystemRoot
       ? join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
       : 'powershell.exe';
-    // 默认按 node.exe 的命令行匹配；procMatch 若写成 *.exe 之外的进程名，改这里即可
+    const list = needles.map((n) => `'${String(n).replace(/'/g, "''")}'`).join(',');
     const script =
       "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | " +
       `Where-Object { $_.CommandLine -like '*${cfg.procMatch}*' } | ` +
-      "ForEach-Object { $s='-'; if ($_.CommandLine -match '--resume\\s+(\\S+)') { $s=$Matches[1] }; \"$s|$($_.ProcessId)\" }";
+      "ForEach-Object { $s='-'; if ($_.CommandLine -match '--resume\\s+(\\S+)') { $s=$Matches[1] }; " +
+      `$bits=''; foreach($n in @(${list})) { if ($_.CommandLine -like "*$n*") { $bits+='1' } else { $bits+='0' } }; ` +
+      "\"$s|$($_.ProcessId)|$bits\" }";
     execFile(ps, ['-NoProfile', '-Command', script], { timeout: 8000 }, (err, stdout) => {
       const map = {};
+      const rows = [];
       if (!err && stdout) {
         for (const line of stdout.split(/\r?\n/)) {
-          const t = line.trim();
-          if (!t.includes('|')) continue;
-          const [sess, pid] = t.split('|');
-          if (sess && sess !== '-') map[sess] = Number(pid);
+          const parts = line.trim().split('|');
+          if (parts.length < 2) continue;
+          const sess = parts[0].trim();
+          const pid = Number(parts[1]);
+          if (!pid) continue;
+          rows.push({ pid, bits: parts[2] || '', args: '' });
+          if (sess && sess !== '-') map[sess] = pid;
         }
       }
-      pick(map);
+      pick(map, rows);
     });
     return;
   }
-  // macOS / Linux：ps 的 args 列包含完整命令行
+  // macOS / Linux：ps 的 args 列包含完整命令行，直接在本地判定
   execFile('ps', ['-eo', 'pid=,args='], { timeout: 8000 }, (err, stdout) => {
     const map = {};
+    const rows = [];
     if (!err && stdout) {
       for (const line of stdout.split(/\r?\n/)) {
         if (!line.includes(cfg.procMatch)) continue;
         const m = line.trim().match(/^(\d+)\s+([\s\S]*)$/);
         if (!m) continue;
+        const bits = needles.map((n) => (m[2].includes(n) ? '1' : '0')).join('');
+        rows.push({ pid: Number(m[1]), bits, args: m[2] });
         const resume = m[2].match(/--resume\s+(\S+)/);
         if (resume) map[resume[1].trim()] = Number(m[1]);
       }
     }
-    pick(map);
+    pick(map, rows);
   });
 }
 
 function refreshProcesses() {
   if (Date.now() - procCache.at < cfg.procPollMs) return procCache.bySession;
-  scanProcesses((map) => {
-    procCache = { at: Date.now(), bySession: map };
-    log(`process scan: ${JSON.stringify(map)}`);
+  scanProcesses((map, rows) => {
+    procCache = { at: Date.now(), bySession: map, rows, needles: collectNeedles() };
+    log(`process scan: sessions=${JSON.stringify(map)} procs=${rows.length} bits=${JSON.stringify(rows.map((r) => r.bits))}`);
   });
   return procCache.bySession;
 }
@@ -244,9 +264,11 @@ function buildState() {
   }
 
   const agents = {};
+  const claimed = new Set();
   for (const [role, a] of Object.entries(cfg.agents)) {
     const sid = a.sessionId || null;
     const pid = sid ? procs[sid] || null : null;
+    if (pid) claimed.add(pid);
     agents[role] = {
       role,
       sessionId: sid,
@@ -255,8 +277,22 @@ function buildState() {
       startCommand: a.startCommand || null,
       pid,
       alive: Boolean(pid),
+      matchedBy: pid ? 'session' : null,
       activeTask: meta.active[role] || null,
     };
+  }
+  // 兜底：-p 启动的会话命令行里没有 --resume，用 agents.<role>.match 子串认领进程
+  for (const [role, a] of Object.entries(cfg.agents)) {
+    if (agents[role].pid || !a.match) continue;
+    const idx = procCache.needles.indexOf(String(a.match));
+    if (idx < 0) continue;
+    const hit = procCache.rows.find((r) => !claimed.has(r.pid) && r.bits[idx] === '1');
+    if (hit) {
+      agents[role].pid = hit.pid;
+      agents[role].alive = true;
+      agents[role].matchedBy = 'match';
+      claimed.add(hit.pid);
+    }
   }
 
   return {

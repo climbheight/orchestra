@@ -172,6 +172,7 @@ agents:
 | `agents.<role>.shell` | string | `cmd` | 宿主类型，仅记录 |
 | `agents.<role>.title` | string | role | 窗口标题建议值 |
 | `agents.<role>.startCommand` | string | 模板路径 | 启动器，供人手动拉起 |
+| `agents.<role>.match` | string | — | 命令行子串。`-p` 一次性会话没有 `--resume`，靠它认领进程 |
 | `metaFile` | string | `meta.json` | 台账文件名（在 `stateDir` 下） |
 
 `service.mjs` 也认环境变量 `ORCH_CONFIG`，便于守护脚本使用。
@@ -352,6 +353,9 @@ node "<cli>\scripts\run.cjs" --resume <sessionId> --dangerously-bypass-approvals
 
 **为什么下属会话建议用 cmd 而不是 PowerShell？**
 下游 CLI 往往要带"跳过审批/沙箱"参数运行。在 Windows 上，PowerShell 宿主容易叠加执行策略、`$PROFILE`、参数转义等问题，cmd 宿主的行为更可预测。orchestra 不强制，`shell` 字段只是记录。
+
+**下属用 `-p` 一次性跑，状态里一直显示 DOWN？**
+`-p` 启动的进程命令行里没有 `--resume <sessionId>`，服务认不出会话。给该角色加 `agents.<role>.match`，填一个只出现在它命令行里的串（任务号、或 prompt 里固定写的 `[agent:build]` 标记）。
 
 **派单时发现指令传过去被截断/串字？**
 九成是把长内容写进了命令行。改 `-PayloadFile` / `-BriefFile`，命令行只留 `task_id`、`action_type`、一句话 `subject`。另外别用 `SendKeys` 之类的程序粘贴往终端交互界面灌中文，bracketed paste 的转义序列会漏进正文。
