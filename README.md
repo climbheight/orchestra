@@ -249,13 +249,34 @@ agents:
 
 ```powershell
 .\relay.ps1 send -From <role> -To <role> -ActionType <type> [-TaskId T-1]
-            [-Subject "…"] [-PayloadJson '{"k":"v"}'] [-Channel local|desktop]
+            [-Subject "…"] [-PayloadJson '{"k":"v"}' | -PayloadFile .\payload.json]
+            [-BriefFile .\brief.md] [-Channel local|desktop]
 .\relay.ps1 inbox -Role <role> [-All]
 .\relay.ps1 check [-RelayDir <dir> | -Config <cfg>]
 .\relay.ps1 mark -Role <role> -Id <msgId> -Status read|closed
 ```
 
 `send` 会强制校验：方向白名单、`action_type` 枚举、`question` 必填三字段、选项非空。`check` 是事后审计：信封完整性、越权、id 唯一、inbox/outbox 内容一致、文件名与 id 一致。
+
+### 长内容别塞命令行
+
+命令行只放标识，内容一律走文件。原因见下面三条：
+
+| 问题 | 表现 |
+|---|---|
+| 引号转义 | `-PayloadJson '{"a":"b\"c"}'` 里嵌套引号要手工转义，中文与换行更糟 |
+| 长度与折行 | 一段几百字的指令被终端折行后，参数可能被截断成 `-ActionT` + `ype` |
+| 终端粘贴残留 | 用程序粘贴中文时，bracketed paste 的 `\e[200~` / `\e[201~` 会漏成 `[` 和 `[~` 混进正文 |
+
+推荐写法：payload 写一个 `.json`，正文写一个 `.md`。
+
+```powershell
+.\relay.ps1 send -From decision -To reviewer -TaskId T-REVIEW-02 `
+  -ActionType dispatch -Subject "复验 T8" `
+  -PayloadFile .\tmp\payload-review.json -BriefFile .\tmp\brief-review.md
+```
+
+`-BriefFile` 的内容以 `payload.brief` 字段挂在消息里，下游只读消息就能拿到完整背景、步骤、回传要求，不必再靠 prompt 口述。`-PayloadJson` 与 `-PayloadFile` 互斥，同时传会直接报错。
 
 ---
 
@@ -331,6 +352,9 @@ node "<cli>\scripts\run.cjs" --resume <sessionId> --dangerously-bypass-approvals
 
 **为什么下属会话建议用 cmd 而不是 PowerShell？**
 下游 CLI 往往要带"跳过审批/沙箱"参数运行。在 Windows 上，PowerShell 宿主容易叠加执行策略、`$PROFILE`、参数转义等问题，cmd 宿主的行为更可预测。orchestra 不强制，`shell` 字段只是记录。
+
+**派单时发现指令传过去被截断/串字？**
+九成是把长内容写进了命令行。改 `-PayloadFile` / `-BriefFile`，命令行只留 `task_id`、`action_type`、一句话 `subject`。另外别用 `SendKeys` 之类的程序粘贴往终端交互界面灌中文，bracketed paste 的转义序列会漏进正文。
 
 **服务挂了会丢状态吗？**
 不会丢消息（消息是文件）。`state.json` 在下次 `start` 时由 relay 内容重建。服务是无状态的推导器。

@@ -118,3 +118,35 @@ dispatched ──有事件──> running ──有 open question──> waiting
 - `version` 字段保留，破坏性变更时递增
 - 旧消息若用了已删除的 `action_type`，`check` 会报错。做法：批量改 `action_type` 到新枚举，或临时把旧值加回 `policy.actionTypes`，迁移完再删
 - `policy.json` 是行为契约，改它等于改规则，应提交进版本库并在 PR 里说明
+
+## 10. 投递规范（重要）
+
+派单时最容易出错的不是协议，是**传输**。规则只有一条：**命令行只放标识，内容放文件。**
+
+命令行允许出现的东西：`-From` `-To` `-TaskId` `-ActionType`，以及一行 `-Subject`。
+
+不该出现在命令行的东西：多段说明、步骤清单、文件路径清单、含引号的 JSON、带换行的文本。
+
+三种典型故障：
+
+| 故障 | 机制 | 症状 |
+|---|---|---|
+| 引号转义 | `-PayloadJson` 里嵌套双引号需手写 `\"`，PowerShell 单引号内又不能用 `''` 表达 | JSON 解析失败，或字段被吞 |
+| 折行截断 | 终端把长行软换行为多行，复制/回放时按行处理 | 参数被劈成 `-ActionT` + `ype` 这类碎片 |
+| 粘贴残留 | bracketed paste 的 `\e[200~` / `\e[201~` 未被 TUI 吃掉 | 正文首尾混入 `[` 和 `[~` |
+
+正确姿势：
+
+```powershell
+# payload.json 放结构化字段
+# brief.md     放背景、步骤、验收标准、回传要求
+.\relay.ps1 send -From decision -To builder -TaskId T-8 `
+  -ActionType dispatch -Subject "T8 分层整改" `
+  -PayloadFile .\tmp\payload-t8.json -BriefFile .\tmp\brief-t8.md
+```
+
+`-BriefFile` 落到 `payload.brief`，下游读消息即可获得完整上下文。
+
+与之配套的一条纪律：**消息是唯一信息源**。派单时不要再在下游会话的 prompt 里复述一遍"去读哪个文件、做什么、怎么回传"——那会造出第二个信息源，两份内容迟早漂移，而且漂移时没人知道哪份是对的。
+
+如果确实要在下游会话里投递任务，走非交互调用（一次性 `-p`）而不是往交互式终端里粘贴多行中文。

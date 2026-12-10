@@ -1,6 +1,6 @@
 {
   "name": "orchestra",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "多智能体协作编排底座：常驻状态服务 + 文件系统消息总线，用于决策/构建/审查多会话协作",
   "type": "module",
   "main": "service.mjs",

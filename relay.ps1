@@ -9,9 +9,14 @@
       mark   标记 read/closed，同步 inbox 与 outbox
 .EXAMPLE
     .\relay.ps1 send -From builder -To decision -ActionType progress -TaskId T-1 -Subject "T1 done" -PayloadJson '{"a":1}'
+    .\relay.ps1 send -From builder -To decision -ActionType question -TaskId T-1 -Subject "确认方案" -PayloadFile .\payload-q.json
+    .\relay.ps1 send -From decision -To review -ActionType dispatch -TaskId T-2 -Subject "复验" -PayloadFile .\payload.json -BriefFile .\brief.md
     .\relay.ps1 inbox -Role decision
     .\relay.ps1 check -RelayDir E:\code\myproj\scripts\relay
     .\relay.ps1 check -Config E:\code\myproj\orchestra.config.json
+.NOTES
+    长内容不要塞命令行：payload 用 -PayloadFile 指向 .json，正文用 -BriefFile 指向 .md。
+    命令行只留 task_id / action_type / 一句话 subject，避开引号转义、换行折行与长度上限。
 #>
 [CmdletBinding()]
 param(
@@ -26,6 +31,8 @@ param(
   [string]$Channel = 'local',
   [string]$Subject = '',
   [string]$PayloadJson = '{}',
+  [string]$PayloadFile = '',
+  [string]$BriefFile = '',
   [string]$TaskId = '',
   [string]$DesktopTaskJson = '',
 
@@ -40,6 +47,10 @@ param(
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+
+# 用户是否显式传了 -PayloadJson（与 -PayloadFile 互斥判断用；函数内看不到脚本级 PSBoundParameters）
+$payloadJsonExplicit = $PSBoundParameters.ContainsKey('PayloadJson')
+$briefFileExplicit = $PSBoundParameters.ContainsKey('BriefFile')
 
 function Resolve-RelayDir {
   if ($RelayDir) {
@@ -97,7 +108,20 @@ function Invoke-Send {
   if ($err) { throw $err }
 
   $payload = $null
+  if ($PayloadFile -and $payloadJsonExplicit) {
+    throw 'PayloadJson 与 PayloadFile 只能二选一'
+  }
+  if ($PayloadFile) {
+    if (-not (Test-Path -LiteralPath $PayloadFile)) { throw "PayloadFile not found: $PayloadFile" }
+    $PayloadJson = Get-Content -LiteralPath $PayloadFile -Raw -Encoding UTF8
+  }
   try { $payload = $PayloadJson | ConvertFrom-Json } catch { throw "PayloadJson 不是合法 JSON：$($_.Exception.Message)" }
+  if ($BriefFile) {
+    if (-not (Test-Path -LiteralPath $BriefFile)) { throw "BriefFile not found: $BriefFile" }
+    if ($null -eq $payload) { $payload = [pscustomobject]@{} }
+    $briefText = Get-Content -LiteralPath $BriefFile -Raw -Encoding UTF8
+    $payload | Add-Member -NotePropertyName brief -NotePropertyValue $briefText -Force
+  }
   if ($Channel -eq 'desktop' -and -not $DesktopTaskJson) { throw 'channel=desktop 时必须提供 -DesktopTaskJson' }
 
   if ($policy.actionTypes -and $ActionType -notin $policy.actionTypes) {

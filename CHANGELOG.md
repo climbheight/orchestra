@@ -2,6 +2,24 @@
 
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号用 SemVer。
 
+## [1.1.0] - 2026-12-10
+
+### 新增
+
+- `relay.ps1 send` 支持 `-PayloadFile <path>`：payload 直接从 JSON 文件读，命令行不再手写转义 JSON
+- `relay.ps1 send` 支持 `-BriefFile <path>`：正文（背景/步骤/验收/回传要求）以 `payload.brief` 挂到消息上
+- `-PayloadJson` 与 `-PayloadFile` 互斥，同时传直接报错；文件不存在也明确报错
+- `docs/PROTOCOL.md` 新增「投递规范」章节，说明命令行折行、引号转义、bracketed paste 残留三类故障
+
+### 修复
+
+- `init.ps1` 在项目根不存在时自动创建，而不是直接抛错
+- `init.ps1` relay 子目录改用链式 `Join-Path`，不再依赖反斜杠字面量
+
+### 变更
+
+- README 补充长内容投递的推荐写法与对应故障说明
+
 ## [1.0.0] - 2026-12-10
 
 首个公开版本。从实际项目里抽出来的通用协作底座，去掉了所有项目特有逻辑。
