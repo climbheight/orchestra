@@ -1,0 +1,17 @@
+# 运行时文件（不含 meta.json 台账，台账应入库）
+.orchestra/state.json
+.orchestra/service.log
+.orchestra/service.pid
+.orchestra/service.boot.log
+*.tmp
+
+# 依赖与本地环境
+node_modules/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 示例骨架的运行时输出（结构、示例消息、台账都保留）
+examples/*/.orchestra/state.json
+examples/*/.orchestra/service.*

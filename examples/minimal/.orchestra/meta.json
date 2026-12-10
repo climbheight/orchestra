@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "active": {
+    "builder": "T-DEMO-01"
+  },
+  "tasks": {
+    "T-DEMO-01": {
+      "owner": "builder",
+      "title": "示例任务：按钮组件",
+      "spec": "README.md",
+      "status": "dispatched",
+      "phase": "P1",
+      "dispatchedAt": "2026-12-10T10:00:00+08:00"
+    }
+  }
+}

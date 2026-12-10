@@ -1,0 +1,23 @@
+{
+  "name": "minimal-demo",
+  "projectRoot": "E:\\code\\tools\\orchestra\\examples\\minimal",
+  "relayDir": "relay",
+  "stateDir": ".orchestra",
+  "port": 7901,
+  "bind": "127.0.0.1",
+  "pollMs": 2000,
+  "procPollMs": 10000,
+  "procMatch": "doubao-cli",
+  "roles": [
+    "decision",
+    "builder"
+  ],
+  "agents": {
+    "builder": {
+      "sessionId": "",
+      "shell": "cmd",
+      "title": "minimal-demo-build",
+      "startCommand": "scripts\\start-builder.cmd"
+    }
+  }
+}

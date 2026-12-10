@@ -1,0 +1,28 @@
+{
+  "name": "myproj",
+  "projectRoot": ".",
+  "relayDir": "relay",
+  "stateDir": ".orchestra",
+  "port": 7788,
+  "bind": "127.0.0.1",
+  "pollMs": 2000,
+  "procPollMs": 10000,
+  "procMatch": "doubao-cli",
+  "roles": ["decision", "builder", "reviewer"],
+  "hub": "decision",
+  "metaFile": "meta.json",
+  "agents": {
+    "builder": {
+      "sessionId": "",
+      "shell": "cmd",
+      "title": "myproj-build",
+      "startCommand": "scripts/start-builder.cmd"
+    },
+    "reviewer": {
+      "sessionId": "",
+      "shell": "cmd",
+      "title": "myproj-review",
+      "startCommand": "scripts/start-reviewer.cmd"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "description": "minimal-demo 多角色 JSON 互传权限矩阵（orchestra 生成）",
+  "roles": [
+    "decision",
+    "builder"
+  ],
+  "hub": "decision",
+  "allowed": [
+    {
+      "from": "decision",
+      "to": "builder",
+      "note": "中枢下发 builder"
+    },
+    {
+      "from": "builder",
+      "to": "decision",
+      "note": "builder 回传中枢"
+    }
+  ],
+  "denied": [],
+  "hardRules": [
+    "禁止自发自收：from 与 to 不得相同",
+    "白名单外的任意方向一律拒绝，由 relay.ps1 send 强制、check 审计",
+    "每条消息必须带合法信封：id/task_id/from/to/action_type/channel/payload/created_at/status",
+    "action_type 必须取自 actionTypes；question 必须带 payload.prompt 与 payload.options[{key,label}] 与 payload.blocking",
+    "task_id 必须是登记过的任务号，不得用消息 id 充当"
+  ],
+  "actionTypes": [
+    "dispatch",
+    "progress",
+    "question",
+    "choice",
+    "done",
+    "blocked",
+    "verdict",
+    "notice"
+  ],
+  "questionRequiredFields": [
+    "prompt",
+    "options",
+    "blocking"
+  ],
+  "channels": [
+    "local",
+    "desktop"
+  ],
+  "messageStatus": [
+    "pending",
+    "read",
+    "closed"
+  ]
+}

@@ -1,0 +1,4 @@
+state.json
+service.log
+service.pid
+*.tmp

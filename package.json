@@ -1,0 +1,28 @@
+{
+  "name": "orchestra",
+  "version": "1.0.0",
+  "description": "多智能体协作编排底座：常驻状态服务 + 文件系统消息总线，用于决策/构建/审查多会话协作",
+  "type": "module",
+  "main": "service.mjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node service.mjs",
+    "check": "node --check service.mjs"
+  },
+  "keywords": [
+    "multi-agent",
+    "orchestration",
+    "ai-agents",
+    "coordination",
+    "relay",
+    "powershell"
+  ],
+  "license": "MIT",
+  "author": "climbheight",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/climbheight/orchestra.git"
+  }
+}
